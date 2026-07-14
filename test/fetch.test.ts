@@ -265,6 +265,28 @@ describe('fetch', () => {
     })
   })
 
+  describe('custom fetch', () => {
+    it('routes requests through configure({ fetch }) and keeps throw/parse', async () => {
+      const calls: string[] = []
+      const customFetch = jest.fn(async (url: string) => {
+        calls.push(url)
+        return new Response(JSON.stringify({ message: 'nope' }), {
+          status: 400,
+          statusText: 'Bad Request',
+          headers: { 'content-type': 'application/json' },
+        })
+      })
+
+      fetcher.configure({ baseUrl: 'https://x.dev', fetch: customFetch })
+      const fun = fetcher.path('/error/{status}').method('get').create()
+
+      await expect(fun({ path: { status: 400 } })).rejects.toBeInstanceOf(
+        fun.Error,
+      )
+      expect(calls).toEqual(['https://x.dev/error/400'])
+    })
+  })
+
   it('middleware', async () => {
     const fun = fetcher
       .path('/bodyquery/{id}')

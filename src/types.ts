@@ -115,6 +115,12 @@ export type Fetch = (
   init: CustomRequestInit,
 ) => Promise<ApiResponse>
 
+// low-level transport used by configure({ fetch }); defaults to global fetch
+export type FetchImpl = (
+  url: string,
+  init: RequestInit,
+) => Promise<Response>
+
 export type _TypedFetch<OP> = (
   arg: OpArgType<OP>,
   init?: RequestInit & { baseUrl?: string },
@@ -155,6 +161,7 @@ export type FetchConfig = {
   baseUrl?: string | (() => string)
   init?: RequestInit
   use?: Middleware[]
+  fetch?: FetchImpl
 }
 
 export type Request = {

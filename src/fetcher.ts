@@ -5,6 +5,7 @@ import {
   CustomRequestInit,
   Fetch,
   FetchConfig,
+  FetchImpl,
   Method,
   Middleware,
   OpArgType,
@@ -125,8 +126,12 @@ async function getResponseData(response: Response) {
   }
 }
 
-async function fetchJson(url: string, init: RequestInit): Promise<ApiResponse> {
-  const response = await fetch(url, init)
+async function fetchJson(
+  url: string,
+  init: RequestInit,
+  customFetch: FetchImpl = fetch,
+): Promise<ApiResponse> {
+  const response = await customFetch(url, init)
 
   const data = await getResponseData(response)
 
@@ -206,13 +211,18 @@ function createFetch<OP>(fetch: _TypedFetch<OP>): TypedFetch<OP> {
 function fetcher<Paths>() {
   let baseUrl = '' as string | (() => string)
   let defaultInit: RequestInit = {}
+  // undefined -> fetchJson falls back to the global fetch
+  let customFetch: FetchImpl | undefined
   const middlewares: Middleware[] = []
-  const fetch = wrapMiddlewares(middlewares, fetchJson)
+  const fetch = wrapMiddlewares(middlewares, (url, init) =>
+    fetchJson(url, init, customFetch),
+  )
 
   return {
     configure: (config: FetchConfig) => {
       baseUrl = config.baseUrl || ''
       defaultInit = config.init || {}
+      customFetch = config.fetch
       middlewares.splice(0)
       middlewares.push(...(config.use || []))
     },
