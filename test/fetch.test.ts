@@ -1,7 +1,7 @@
 import 'whatwg-fetch'
 
 import { server } from './mocks/server'
-import { ApiError, arrayRequestBody, Fetcher } from '../src'
+import { ApiError, Fetcher } from '../src'
 import { Data, paths } from './paths'
 
 beforeAll(() => server.listen())
@@ -36,10 +36,8 @@ describe('fetch', () => {
     const fun = fetcher.path('/query/{a}/{b}').method('get').create()
 
     const { ok, status, statusText, data } = await fun({
-      a: 1,
-      b: '/',
-      scalar: 'a',
-      list: ['b', 'c'],
+      path: { a: 1, b: '/' },
+      query: { scalar: 'a', list: ['b', 'c'] },
     })
 
     expect(data.params).toEqual({ a: '1', b: '%2F' })
@@ -57,8 +55,8 @@ describe('fetch', () => {
       const fun = fetcher.path('/body/{id}').method(method).create()
 
       const { data } = await fun({
-        id: 1,
-        list: ['b', 'c'],
+        path: { id: 1 },
+        body: { list: ['b', 'c'] },
       })
 
       expect(data.params).toEqual({ id: '1' })
@@ -72,7 +70,7 @@ describe('fetch', () => {
     it(`${method.toUpperCase()} /bodyarray/{id}`, async () => {
       const fun = fetcher.path('/bodyarray/{id}').method(method).create()
 
-      const { data } = await fun(arrayRequestBody(['b', 'c'], { id: 1 }))
+      const { data } = await fun({ path: { id: 1 }, body: ['b', 'c'] })
 
       expect(data.params).toEqual({ id: '1' })
       expect(data.body).toEqual(['b', 'c'])
@@ -89,9 +87,9 @@ describe('fetch', () => {
         .create({ scalar: 1 })
 
       const { data } = await fun({
-        id: 1,
-        scalar: 'a',
-        list: ['b', 'c'],
+        path: { id: 1 },
+        query: { scalar: 'a' },
+        body: { list: ['b', 'c'] },
       })
 
       expect(data.params).toEqual({ id: '1' })
@@ -104,7 +102,7 @@ describe('fetch', () => {
   it(`DELETE /body/{id} (empty body)`, async () => {
     const fun = fetcher.path('/body/{id}').method('delete').create()
 
-    const { data } = await fun({ id: 1 } as any)
+    const { data } = await fun({ path: { id: 1 } } as any)
 
     expect(data.params).toEqual({ id: '1' })
     expect(data.headers).toHaveProperty('accept')
@@ -113,7 +111,7 @@ describe('fetch', () => {
 
   it(`POST /nocontent`, async () => {
     const fun = fetcher.path('/nocontent').method('post').create()
-    const { status, data } = await fun(undefined)
+    const { status, data } = await fun({})
     expect(status).toBe(204)
     expect(data).toBeUndefined()
   })
@@ -121,7 +119,7 @@ describe('fetch', () => {
   it(`GET /notmodified (should not read body)`, async () => {
     const fun = fetcher.path('/notmodified').method('get').create()
     try {
-      await fun(undefined)
+      await fun({})
       throw new Error('should throw api exception')
     } catch (err) {
       expect(err instanceof ApiError).toBe(true)
@@ -138,7 +136,7 @@ describe('fetch', () => {
     const fun = fetcher.path('/error/{status}').method('get').create()
 
     try {
-      await fun({ status: 400 })
+      await fun({ path: { status: 400 } })
     } catch (err) {
       expect(err instanceof ApiError).toBe(true)
       expect(err instanceof fun.Error).toBe(true)
@@ -178,7 +176,7 @@ describe('fetch', () => {
 
     for (const status of [400, 500, 503]) {
       try {
-        await fun({ status, detail: true })
+        await fun({ path: { status }, query: { detail: true } })
       } catch (e) {
         handleError(e)
       }
@@ -231,10 +229,8 @@ describe('fetch', () => {
 
     const { data } = await fun(
       {
-        a: 1,
-        b: '2',
-        scalar: 'a',
-        list: ['b', 'c'],
+        path: { a: 1, b: '2' },
+        query: { scalar: 'a', list: ['b', 'c'] },
       },
       {
         headers: { admin: 'true' },
@@ -248,10 +244,8 @@ describe('fetch', () => {
   describe('baseUrl', () => {
     const baseUrl = 'https://api2.backend.dev'
     const payload = {
-      a: 1,
-      b: '2',
-      scalar: 'a',
-      list: ['b', 'c'],
+      path: { a: 1, b: '2' },
+      query: { scalar: 'a', list: ['b', 'c'] },
     }
 
     it('can override baseUrl per invocation', async () => {
@@ -300,9 +294,9 @@ describe('fetch', () => {
     })
 
     const { data } = await fun({
-      id: 1,
-      scalar: 'a',
-      list: ['b', 'c'],
+      path: { id: 1 },
+      query: { scalar: 'a' },
+      body: { list: ['b', 'c'] },
     })
 
     expect(data.body.list).toEqual(['b', 'c', 'mw2', 'mw1'])

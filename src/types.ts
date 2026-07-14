@@ -13,15 +13,30 @@ export type OpenapiPaths<Paths> = {
   }
 }
 
-// https://github.com/ajaishankar/openapi-typescript-fetch/issues/71#issuecomment-2847360598
-type NonNever<T> = [T] extends [never | undefined] ? unknown : T
+type Prune<T> = {
+  [K in keyof T as [T[K]] extends [never | undefined] ? never : K]: T[K]
+}
+
+// map openapi parameters into { path, query, header, body }
+// cookie is dropped (fetch can't set it); openapi2 body wrapper is unwrapped
+type OpParams<P> = Prune<{
+  path?: P extends { path: infer X } ? X : never
+  query?: P extends { query: infer X } ? X : never
+  header?: P extends { header: infer X } ? X : never
+  // required to match openapi3 requestBody; pruned when absent
+  body: P extends { body: infer B }
+    ? B extends Record<string, unknown>
+      ? B[keyof B]
+      : B
+    : never
+}>
 
 export type OpArgType<OP> = OP extends {
   parameters?: {
-    path?: infer P
-    query?: infer Q
-    body?: infer B
-    header?: unknown // ignore
+    path?: unknown
+    query?: unknown
+    body?: unknown
+    header?: unknown
     cookie?: unknown // ignore
   }
   // openapi 3
@@ -31,10 +46,14 @@ export type OpArgType<OP> = OP extends {
     }
   }
 }
-  ? NonNever<P> &
-      NonNever<Q> &
-      (B extends Record<string, unknown> ? NonNever<B[keyof B]> : unknown) &
-      NonNever<RB>
+  ? (OP['parameters'] extends undefined
+      ? unknown
+      : OpParams<Exclude<OP['parameters'], undefined>>) &
+      (OP['requestBody'] extends undefined
+        ? unknown
+        : undefined extends OP['requestBody']
+          ? { body?: RB }
+          : { body: RB })
   : Record<string, never>
 
 type OpResponseTypes<OP> = OP extends {
@@ -44,22 +63,22 @@ type OpResponseTypes<OP> = OP extends {
       [S in keyof R]: R[S] extends { schema?: infer S } // openapi 2
         ? S
         : R[S] extends { content: { 'application/json': infer C } } // openapi 3
-        ? C
-        : S extends 'default'
-        ? R[S]
-        : unknown
+          ? C
+          : S extends 'default'
+            ? R[S]
+            : unknown
     }
   : never
 
 type _OpReturnType<T> = 200 extends keyof T
   ? T[200]
   : 201 extends keyof T
-  ? T[201]
-  : 204 extends keyof T
-  ? T[204]
-  : 'default' extends keyof T
-  ? T['default']
-  : unknown
+    ? T[201]
+    : 204 extends keyof T
+      ? T[204]
+      : 'default' extends keyof T
+        ? T['default']
+        : unknown
 
 export type OpReturnType<OP> = _OpReturnType<OpResponseTypes<OP>>
 
@@ -107,17 +126,14 @@ export type TypedFetch<OP> = _TypedFetch<OP> & {
   }
 }
 
-export type FetchArgType<F> = F extends TypedFetch<infer OP>
-  ? OpArgType<OP>
-  : never
+export type FetchArgType<F> =
+  F extends TypedFetch<infer OP> ? OpArgType<OP> : never
 
-export type FetchReturnType<F> = F extends TypedFetch<infer OP>
-  ? OpReturnType<OP>
-  : never
+export type FetchReturnType<F> =
+  F extends TypedFetch<infer OP> ? OpReturnType<OP> : never
 
-export type FetchErrorType<F> = F extends TypedFetch<infer OP>
-  ? OpErrorType<OP>
-  : never
+export type FetchErrorType<F> =
+  F extends TypedFetch<infer OP> ? OpErrorType<OP> : never
 
 type _CreateFetch<OP, Q = never> = [Q] extends [never]
   ? () => TypedFetch<OP>

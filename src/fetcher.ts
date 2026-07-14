@@ -15,12 +15,6 @@ import {
   TypedFetch,
 } from './types'
 
-const sendBody = (method: Method) =>
-  method === 'post' ||
-  method === 'put' ||
-  method === 'patch' ||
-  method === 'delete'
-
 function queryString(params: Record<string, unknown>): string {
   const qs: string[] = []
 
@@ -45,35 +39,26 @@ function queryString(params: Record<string, unknown>): string {
   return ''
 }
 
-function getPath(path: string, payload: Record<string, any>) {
-  return path.replace(/\{([^}]+)\}/g, (_, key) => {
-    const value = encodeURIComponent(payload[key])
-    delete payload[key]
-    return value
-  })
+function getPath(path: string, params: Record<string, any>) {
+  return path.replace(/\{([^}]+)\}/g, (_, key) =>
+    encodeURIComponent(params[key]),
+  )
 }
 
-function getQuery(
-  method: Method,
-  payload: Record<string, any>,
-  query: string[],
+function getHeaders(
+  body?: string,
+  init?: HeadersInit,
+  header?: Record<string, any>,
 ) {
-  let queryObj = {} as any
-
-  if (sendBody(method)) {
-    query.forEach((key) => {
-      queryObj[key] = payload[key]
-      delete payload[key]
-    })
-  } else {
-    queryObj = { ...payload }
-  }
-
-  return queryString(queryObj)
-}
-
-function getHeaders(body?: string, init?: HeadersInit) {
   const headers = new Headers(init)
+
+  if (header) {
+    Object.keys(header).forEach((key) => {
+      if (header[key] != null) {
+        headers.set(key, String(header[key]))
+      }
+    })
+  }
 
   if (body !== undefined && !headers.has('Content-Type')) {
     headers.append('Content-Type', 'application/json')
@@ -84,12 +69,6 @@ function getHeaders(body?: string, init?: HeadersInit) {
   }
 
   return headers
-}
-
-function getBody(method: Method, payload: any) {
-  const body = sendBody(method) ? JSON.stringify(payload) : undefined
-  // if delete don't send body if empty
-  return method === 'delete' && body === '{}' ? undefined : body
 }
 
 function mergeRequestInit(
@@ -109,19 +88,14 @@ function mergeRequestInit(
 }
 
 function getFetchParams(request: Request) {
-  // clone payload
-  // if body is a top level array [ 'a', 'b', param: value ] with param values
-  // using spread [ ...payload ] returns [ 'a', 'b' ] and skips custom keys
-  // cloning with Object.assign() preserves all keys
-  const payload = Object.assign(
-    Array.isArray(request.payload) ? [] : {},
-    request.payload,
-  )
+  // payload is the structured arg: { path, query, header, cookie, body }
+  const payload = request.payload ?? {}
 
-  const path = getPath(request.path, payload)
-  const query = getQuery(request.method, payload, request.queryParams)
-  const body = getBody(request.method, payload)
-  const headers = getHeaders(body, request.init?.headers)
+  const path = getPath(request.path, payload.path ?? {})
+  const query = queryString(payload.query ?? {})
+  const body =
+    payload.body === undefined ? undefined : JSON.stringify(payload.body)
+  const headers = getHeaders(body, request.init?.headers, payload.header)
   const url = request.baseUrl + path + query
 
   const init = {

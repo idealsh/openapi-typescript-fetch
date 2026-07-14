@@ -46,13 +46,13 @@ describe('infer', () => {
     expect(same).toBe(true)
 
     const arg: Openapi2['Argument'] = {} as any
-    expect(arg.account).toBeUndefined()
+    expect(arg.body?.account).toBeUndefined()
   })
 
   it('argument (openapi-typescript7)', () => {
     const same: Same<
       OpArgType<paths7['/pet/findByStatus']['get']>,
-      { status?: 'available' | 'pending' | 'sold' }
+      { query?: { status?: 'available' | 'pending' | 'sold' } }
     > = true
     expect(same).toBe(true)
   })
@@ -127,8 +127,12 @@ describe('infer', () => {
         }
       } & RequestBody
 
-      const header: Same<OpArgType<HeaderOnly>, { bar: boolean }> = true
-      const cookie: Same<OpArgType<CookieOnly>, { bar: boolean }> = true
+      const header: Same<
+        OpArgType<HeaderOnly>,
+        { header?: { foo: string }; body: { bar: boolean } }
+      > = true
+      const cookie: Same<OpArgType<CookieOnly>, { body: { bar: boolean } }> =
+        true
 
       expect(header).toBe(true)
       expect(cookie).toBe(true)
